@@ -575,6 +575,43 @@ func TestProvider_Gemini3ReasoningUsesThinkingLevel(t *testing.T) {
 	}
 }
 
+func TestProvider_Gemini4ReasoningUsesThinkingLevel(t *testing.T) {
+	p := New("key")
+	// Gemini 4 takes named thinking levels like Gemini 3 (not the numeric
+	// budget), and maps the unsupported "minimal" level down to "low".
+	for _, tc := range []struct {
+		effort langrails.ReasoningEffort
+		want   string
+	}{
+		{langrails.ReasoningHigh, "high"},
+		{langrails.ReasoningLow, "low"},
+		{langrails.ReasoningMinimal, "low"},
+	} {
+		body, err := p.buildRequestBody(&langrails.CompletionRequest{
+			Model:           "gemini-4-carbon",
+			Messages:        []langrails.Message{{Role: "user", Content: "hi"}},
+			ReasoningEffort: tc.effort,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var req request
+		if err := json.Unmarshal(body, &req); err != nil {
+			t.Fatal(err)
+		}
+		if req.GenerationConfig == nil || req.GenerationConfig.ThinkingConfig == nil {
+			t.Fatalf("%s: expected thinkingConfig, got %+v", tc.effort, req.GenerationConfig)
+		}
+		got := req.GenerationConfig.ThinkingConfig
+		if got.ThinkingLevel == nil || *got.ThinkingLevel != tc.want {
+			t.Errorf("%s: thinkingLevel = %v, want %q", tc.effort, got.ThinkingLevel, tc.want)
+		}
+		if got.ThinkingBudget != nil {
+			t.Errorf("%s: thinkingBudget = %v, want nil for Gemini 4", tc.effort, got.ThinkingBudget)
+		}
+	}
+}
+
 func TestParseResponsePartLevelThoughtSignature(t *testing.T) {
 	// Gemini returns thoughtSignature at the PART level (a sibling of
 	// functionCall). Parsing it from inside functionCall silently drops it,

@@ -357,8 +357,15 @@ func (p *Provider) buildRequestBody(req *langrails.CompletionRequest) ([]byte, e
 			r.GenerationConfig = &generationConfig{}
 		}
 		tc := &thinkingConfig{IncludeThoughts: true}
-		if req.ReasoningBudget == nil && req.ReasoningEffort.Requested() && isGemini3(req.Model) {
+		if req.ReasoningBudget == nil && req.ReasoningEffort.Requested() &&
+			(isGemini3(req.Model) || isGemini4(req.Model)) {
 			level := string(req.ReasoningEffort)
+			// Gemini 4 keeps named thinking levels but drops the "minimal" level
+			// Gemini 3 accepts; send the lowest level it supports instead of an
+			// unsupported value.
+			if isGemini4(req.Model) && req.ReasoningEffort == langrails.ReasoningMinimal {
+				level = string(langrails.ReasoningLow)
+			}
 			tc.ThinkingLevel = &level
 		} else {
 			budget := 0
@@ -591,6 +598,14 @@ func isGemini25Flash(model string) bool {
 func isGemini3(model string) bool {
 	m := strings.ToLower(model)
 	return strings.HasPrefix(m, "gemini-3")
+}
+
+// isGemini4 reports whether model belongs to the Gemini 4 family. Like Gemini 3
+// it takes named thinkingLevel values rather than the numeric thinkingBudget,
+// but it does not support the "minimal" level.
+func isGemini4(model string) bool {
+	m := strings.ToLower(model)
+	return strings.HasPrefix(m, "gemini-4")
 }
 
 // turnIsSigned reports whether any tool call in an assistant turn carries a

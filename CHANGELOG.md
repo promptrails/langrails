@@ -1,5 +1,15 @@
 # Changelog
 
+## [v1.1.4] - 2026-12-02
+
+### Added
+
+- gemini: Gemini 4 models (`gemini-4-*`) now use the named `thinkingLevel`
+  reasoning control, the same path as Gemini 3, instead of the numeric
+  `thinkingBudget` they do not honour. `ReasoningMinimal`, which Gemini 4 does
+  not support, maps down to the lowest level it accepts (`low`). Gemini 3 and
+  2.5 behaviour is unchanged.
+
 ## [v1.1.3] - 2026-11-23
 
 ### Fixed
