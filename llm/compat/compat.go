@@ -111,6 +111,25 @@ func (p *Provider) Complete(ctx context.Context, req *langrails.CompletionReques
 	return p.parseResponse(&oaiResp), nil
 }
 
+// BuildRequestBody marshals a completion request to the OpenAI chat-completions
+// wire format. It is what the Batch API needs for each request line's body,
+// exported so provider packages can reuse the exact request encoding instead of
+// reimplementing it. stream should be false for a batch line.
+func (p *Provider) BuildRequestBody(req *langrails.CompletionRequest, stream bool) ([]byte, error) {
+	return p.buildRequestBody(req, stream)
+}
+
+// ParseResponseBody decodes an OpenAI chat-completions response body into a
+// completion response, the inverse of [Provider.BuildRequestBody]. It is what
+// the Batch API needs to turn each result line's body back into a response.
+func (p *Provider) ParseResponseBody(raw []byte) (*langrails.CompletionResponse, error) {
+	var oaiResp response
+	if err := json.Unmarshal(raw, &oaiResp); err != nil {
+		return nil, fmt.Errorf("%s: failed to parse response: %w", p.config.Name, err)
+	}
+	return p.parseResponse(&oaiResp), nil
+}
+
 // Stream sends a streaming completion request and returns a channel of events.
 func (p *Provider) Stream(ctx context.Context, req *langrails.CompletionRequest) (<-chan langrails.StreamEvent, error) {
 	body, err := p.buildRequestBody(req, true)

@@ -4,8 +4,10 @@ import (
 	"context"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/promptrails/langrails"
+	"github.com/promptrails/langrails/internal/httpjson"
 	"github.com/promptrails/langrails/llm/compat"
 )
 
@@ -16,10 +18,17 @@ const (
 	responsesPath = "/responses"
 )
 
-// Provider implements langrails.Provider for OpenAI's API.
+// Provider implements langrails.Provider for OpenAI's API. It also implements
+// [langrails.FileStore] and [langrails.BatchProcessor] through the Files and
+// Batch endpoints under the same /v1 root.
 type Provider struct {
 	inner     *compat.Provider
 	responses *responsesClient
+
+	// apiRoot is the /v1 root derived from the configured base URL, the
+	// parent of /files and /batches.
+	apiRoot string
+	rest    *httpjson.Client
 }
 
 // Option configures the OpenAI provider.
@@ -69,10 +78,42 @@ func New(apiKey string, opts ...Option) *Provider {
 	for _, opt := range opts {
 		opt(&cfg)
 	}
-	if strings.HasSuffix(cfg.BaseURL, responsesPath) {
-		return &Provider{responses: newResponsesClient(cfg)}
+
+	client := cfg.HTTPClient
+	if client == nil {
+		client = &http.Client{Timeout: 5 * time.Minute}
 	}
-	return &Provider{inner: compat.New(cfg)}
+	headers := map[string]string{"Authorization": "Bearer " + cfg.APIKey}
+	for k, v := range cfg.ExtraHeaders {
+		headers[k] = v
+	}
+	p := &Provider{
+		apiRoot: apiRoot(cfg.BaseURL),
+		rest: &httpjson.Client{
+			Provider:     "openai",
+			HTTP:         client,
+			Headers:      headers,
+			ErrorMessage: httpjson.OpenAIError,
+		},
+	}
+	if strings.HasSuffix(cfg.BaseURL, responsesPath) {
+		p.responses = newResponsesClient(cfg)
+	} else {
+		p.inner = compat.New(cfg)
+	}
+	return p
+}
+
+// apiRoot derives the /v1 root (the parent of /files and /batches) from the
+// configured chat or responses base URL. A URL that ends in neither — a test
+// server, say — is used unchanged.
+func apiRoot(base string) string {
+	for _, suffix := range []string{chatPath, responsesPath} {
+		if root, ok := strings.CutSuffix(base, suffix); ok {
+			return root
+		}
+	}
+	return strings.TrimRight(base, "/")
 }
 
 // Complete sends a completion request and returns the full response.

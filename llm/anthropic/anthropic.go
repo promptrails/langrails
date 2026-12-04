@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/promptrails/langrails"
+	"github.com/promptrails/langrails/internal/httpjson"
 	"github.com/promptrails/langrails/internal/mediautil"
 	"github.com/promptrails/langrails/internal/sse"
 )
@@ -20,11 +21,18 @@ const (
 	apiVersion       = "2023-06-01"
 )
 
-// Provider implements langrails.Provider for Anthropic's Messages API.
+// Provider implements langrails.Provider for Anthropic's Messages API. It also
+// implements [langrails.FileStore] (Files API) and [langrails.BatchProcessor]
+// (Message Batches API).
 type Provider struct {
 	apiKey  string
 	baseURL string
 	client  *http.Client
+
+	// apiRoot is the /v1 root derived from the configured base URL, the
+	// parent of /files and /messages/batches.
+	apiRoot string
+	rest    *httpjson.Client
 }
 
 // Option configures the Anthropic provider.
@@ -54,7 +62,24 @@ func New(apiKey string, opts ...Option) *Provider {
 	for _, opt := range opts {
 		opt(p)
 	}
+	p.apiRoot = anthropicAPIRoot(p.baseURL)
+	p.rest = &httpjson.Client{
+		Provider:     "anthropic",
+		HTTP:         p.client,
+		Headers:      map[string]string{"x-api-key": p.apiKey, "anthropic-version": apiVersion},
+		ErrorMessage: httpjson.OpenAIError,
+	}
 	return p
+}
+
+// anthropicAPIRoot derives the /v1 root (the parent of /files and
+// /messages/batches) from the configured messages base URL. A URL that does
+// not end in /messages — a test server, say — is used unchanged.
+func anthropicAPIRoot(base string) string {
+	if root, ok := strings.CutSuffix(base, "/messages"); ok {
+		return root
+	}
+	return strings.TrimRight(base, "/")
 }
 
 // Complete sends a non-streaming completion request.
@@ -80,6 +105,26 @@ func (p *Provider) Complete(ctx context.Context, req *langrails.CompletionReques
 		return nil, fmt.Errorf("anthropic: failed to parse response: %w", err)
 	}
 
+	return p.parseResponse(&resp), nil
+}
+
+// BuildRequestBody marshals a completion request to Anthropic's Messages wire
+// format. It is what the Message Batches API needs for each request's params,
+// exported so the batch code can reuse the exact request encoding. stream
+// should be false for a batch request.
+func (p *Provider) BuildRequestBody(req *langrails.CompletionRequest, stream bool) ([]byte, error) {
+	return p.buildRequestBody(req, stream)
+}
+
+// ParseResponseBody decodes an Anthropic Messages response body into a
+// completion response, the inverse of [Provider.BuildRequestBody]. It is what
+// the Batch API needs to turn each succeeded result's message back into a
+// response.
+func (p *Provider) ParseResponseBody(raw []byte) (*langrails.CompletionResponse, error) {
+	var resp response
+	if err := json.Unmarshal(raw, &resp); err != nil {
+		return nil, fmt.Errorf("anthropic: failed to parse response: %w", err)
+	}
 	return p.parseResponse(&resp), nil
 }
 
