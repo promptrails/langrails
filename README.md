@@ -42,7 +42,9 @@ go get github.com/promptrails/langrails
 - **Tool calling** — Typed tools from Go functions (schema generated from structs), automatic tool execution loop, `ToolChoice` control
 - **Reasoning** — Provider-agnostic `ReasoningEffort` (minimal/low/medium/high), reasoning text + token accounting
 - **Web search & citations** — Provider-native search (`ServerTools`) with unified `Citations` in the response
-- **Caching** — Provider prompt caching (`CacheControl` + cached-token reporting) and a client-side response cache
+- **Caching** — Provider prompt caching (`CacheControl` + cached-token reporting), a client-side response cache, and a semantic (embedding-similarity) response cache
+- **Batch** — Asynchronous batch processing for OpenAI (file-backed) and Anthropic (inline) via one `BatchProcessor` interface
+- **Files** — Upload, list, download and delete files on OpenAI, Anthropic and Gemini via one `FileStore` interface
 - **Agents** — Middleware-driven tool-calling loop with token streaming; built-in summarization, context editing, tool selection, call limits, model fallback, tool retry, PII redaction, human-in-the-loop (approve, edit or reject; durable approvals in graphs)
 - **Chain** — Sequential multi-step prompt pipelines
 - **Graph** — LangGraph-style stateful workflows: parallel fan-out, subgraphs, streaming, durable execution, human-in-the-loop interrupts, per-node timeouts, retries and error handlers, graceful drain
@@ -67,7 +69,9 @@ go get github.com/promptrails/langrails
 | [Streaming](docs/streaming.md) | Real-time token streaming |
 | [Reasoning](docs/reasoning.md) | Reasoning effort, thinking output, tokens |
 | [Web Search & Citations](docs/web-search.md) | Provider-native search + citations |
-| [Caching](docs/caching.md) | Prompt caching, cached-token reporting, response cache |
+| [Caching](docs/caching.md) | Prompt caching, cached-token reporting, response cache, semantic cache |
+| [Batch](docs/batch.md) | Asynchronous batch processing (OpenAI, Anthropic) |
+| [Files](docs/files.md) | File upload/list/download/delete (OpenAI, Anthropic, Gemini) |
 | [Vision / Multimodal](docs/vision.md) | Images, audio and documents in messages |
 | [Structured Output](docs/structured-output.md) | Typed output, JSON schema + JSON mode |
 | [Decisions](docs/decisions.md) | Decision models: yes/no, choice and score with probabilities |

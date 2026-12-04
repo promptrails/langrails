@@ -1,5 +1,38 @@
 # Changelog
 
+## [v1.2.0] - 2026-12-04
+
+### Added
+
+- cache: `WithSemanticCache` wraps a provider with an embedding-similarity
+  response cache — a request is answered from an earlier one whose prompt is
+  *close in embedding space*, not byte-identical the way `WithCache` requires, so
+  "what's the weather in Paris?" and "tell me Paris's weather" share one answer.
+  langrails never embeds on its own: the caller supplies an `Embedder`
+  (`func(ctx, text) ([]float32, error)` — MemoryRails, a provider embeddings
+  endpoint, a local model). Embedding failures are treated as a miss, never a
+  request failure. `WithSemanticThreshold`, `WithSemanticMaxEntries` (LRU),
+  `WithSemanticTTL` and `WithSemanticText` tune it; `Stream` is passed through
+  uncached, as with `WithCache`.
+- batch: `BatchProcessor` — submit requests as an asynchronous batch (cheaper,
+  higher throughput, at the cost of latency) through one interface:
+  `CreateBatch` / `GetBatch` / `BatchResults` / `CancelBatch`, with a
+  provider-agnostic `BatchState` (`Terminal()` for polling) and results matched
+  to requests by caller-chosen `CustomID`. Implemented on **openai** (encodes
+  the requests as a JSONL file, uploads it for the Batch purpose and submits a
+  batch over it) and **anthropic** (inline Message Batches — the requests travel
+  in the body, no file upload; the `stream` field is stripped, which the Batches
+  API rejects). The exact request encoding and response parsing are reused from
+  each provider's live path.
+- files: `FileStore` — `UploadFile` / `GetFile` / `DownloadFile` / `ListFiles`
+  / `DeleteFile` through one interface. Implemented on **openai** (Files API),
+  **anthropic** (Files API, beta header sent automatically) and **gemini** (the
+  File API's resumable upload; `File.URI` carries the reference to use in a
+  message, and download is reported unsupported since Gemini does not serve file
+  contents back). Both `FileStore` and `BatchProcessor` are optional capabilities
+  a caller reaches by type-asserting a provider, separate from `Provider` because
+  not every provider offers them.
+
 ## [v1.1.4] - 2026-12-02
 
 ### Added

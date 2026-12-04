@@ -8,6 +8,8 @@
   - [Reasoning](reasoning.md)
   - [Web Search & Citations](web-search.md)
   - [Caching](caching.md)
+  - [Batch](batch.md)
+  - [Files](files.md)
   - [Vision / Multimodal](vision.md)
   - [Structured Output](structured-output.md)
   - [Decisions](decisions.md)

@@ -95,3 +95,41 @@ type Cache interface {
 
 Cache errors are treated as misses, never as request failures, so an
 unavailable cache degrades to calling the provider.
+
+## Semantic cache
+
+`WithSemanticCache` answers a request from an earlier one whose prompt is
+*semantically similar* — close in embedding space — rather than byte-identical
+the way `WithCache` requires. It is for the case where "what's the weather in
+Paris?" and "tell me Paris's weather" should hit the same cached answer.
+
+langrails never embeds anything itself: you supply an `Embedder`, which can come
+from MemoryRails, a provider embeddings endpoint or a local model.
+
+```go
+// embed is any func(ctx, text) ([]float32, error).
+provider := langrails.WithSemanticCache(openai.New("sk-..."), embed,
+    langrails.WithSemanticThreshold(0.92),  // min cosine similarity for a hit (default 0.95)
+    langrails.WithSemanticMaxEntries(1000), // LRU bound (0 = unbounded)
+    langrails.WithSemanticTTL(time.Hour),   // entry lifetime (0 = never expires)
+)
+
+resp, _ := provider.Complete(ctx, req) // calls the provider, stores (embedding → response)
+resp, _ = provider.Complete(ctx, similarReq) // served from cache if close enough
+```
+
+```go
+type Embedder func(ctx context.Context, text string) ([]float32, error)
+```
+
+- **Similarity** — cosine similarity of the request embeddings; a stored entry
+  is a hit when it is the nearest above `WithSemanticThreshold`.
+- **What is embedded** — by default the system prompt and every message's text,
+  joined. `WithSemanticText` overrides it (for example, only the last user
+  message).
+- **Embedding failures are a miss, never a request failure** — a flaky embedder
+  cannot take completions down; the request just goes to the provider uncached.
+- **What is stored** — successful responses only, returned as a copy. `Stream`
+  is passed through uncached.
+- **Sampling** — like `WithCache`, a poor fit for chat (every hit repeats one
+  answer) and a good fit for evals, idempotent pipelines and FAQ-style traffic.
