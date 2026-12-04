@@ -68,19 +68,35 @@ func (p *Provider) DownloadFile(ctx context.Context, id string) ([]byte, error) 
 	return p.rest.GetRaw(ctx, p.apiRoot+"/files/"+url.PathEscape(id)+"/content", nil)
 }
 
-// ListFiles returns the stored files.
+// ListFiles returns every stored file, following OpenAI's cursor pagination
+// (`has_more` + `after`) so a result spanning several pages is not truncated.
 func (p *Provider) ListFiles(ctx context.Context) ([]langrails.File, error) {
-	var out struct {
-		Data []oaFile `json:"data"`
+	var files []langrails.File
+	after := ""
+	for {
+		u := p.apiRoot + "/files"
+		if after != "" {
+			u += "?after=" + url.QueryEscape(after)
+		}
+		var out struct {
+			Data    []oaFile `json:"data"`
+			HasMore bool     `json:"has_more"`
+			LastID  string   `json:"last_id"`
+		}
+		if err := p.rest.Get(ctx, u, &out, nil); err != nil {
+			return nil, err
+		}
+		for _, f := range out.Data {
+			files = append(files, f.toFile())
+		}
+		if !out.HasMore || len(out.Data) == 0 {
+			return files, nil
+		}
+		after = out.LastID
+		if after == "" {
+			after = out.Data[len(out.Data)-1].ID
+		}
 	}
-	if err := p.rest.Get(ctx, p.apiRoot+"/files", &out, nil); err != nil {
-		return nil, err
-	}
-	files := make([]langrails.File, len(out.Data))
-	for i, f := range out.Data {
-		files[i] = f.toFile()
-	}
-	return files, nil
 }
 
 // DeleteFile removes a stored file.

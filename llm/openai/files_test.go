@@ -49,6 +49,27 @@ func TestUploadFileSendsMultipart(t *testing.T) {
 	}
 }
 
+func TestListFilesFollowsPagination(t *testing.T) {
+	var pages int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		pages++
+		if r.URL.Query().Get("after") == "" {
+			w.Write([]byte(`{"data":[{"id":"file-1"}],"has_more":true,"last_id":"file-1"}`))
+		} else {
+			w.Write([]byte(`{"data":[{"id":"file-2"}],"has_more":false}`))
+		}
+	}))
+	defer server.Close()
+	p := New("sk-key", WithBaseURL(server.URL))
+	list, err := p.ListFiles(context.Background())
+	if err != nil || len(list) != 2 || list[1].ID != "file-2" {
+		t.Fatalf("ListFiles across pages: %v %+v", err, list)
+	}
+	if pages != 2 {
+		t.Errorf("expected 2 page fetches, got %d", pages)
+	}
+}
+
 func TestFileLifecycle(t *testing.T) {
 	var deleted string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

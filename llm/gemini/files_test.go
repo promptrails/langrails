@@ -87,6 +87,27 @@ func TestFilesGetListDeleteSendKey(t *testing.T) {
 	}
 }
 
+func TestListFilesFollowsPagination(t *testing.T) {
+	var pages int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		pages++
+		if r.URL.Query().Get("pageToken") == "" {
+			w.Write([]byte(`{"files":[{"name":"files/a"}],"nextPageToken":"p2"}`))
+		} else {
+			w.Write([]byte(`{"files":[{"name":"files/b"}]}`))
+		}
+	}))
+	defer server.Close()
+	p := New("key", WithBaseURL(server.URL))
+	list, err := p.ListFiles(context.Background())
+	if err != nil || len(list) != 2 || list[0].ID != "files/a" || list[1].ID != "files/b" {
+		t.Fatalf("ListFiles across pages: %v %+v", err, list)
+	}
+	if pages != 2 {
+		t.Errorf("expected 2 page fetches, got %d", pages)
+	}
+}
+
 func TestDownloadFileUnsupported(t *testing.T) {
 	p := New("key")
 	if _, err := p.DownloadFile(context.Background(), "files/a"); err == nil {

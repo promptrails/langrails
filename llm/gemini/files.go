@@ -183,22 +183,34 @@ func (p *Provider) DownloadFile(_ context.Context, _ string) ([]byte, error) {
 	return nil, errors.New("gemini: downloading file contents is not supported (reference File.URI instead)")
 }
 
-// ListFiles returns the stored files.
+// ListFiles returns every stored file, following Gemini's `nextPageToken` so a
+// result spanning several pages is not truncated.
 func (p *Provider) ListFiles(ctx context.Context) ([]langrails.File, error) {
 	if p.isVertex() {
 		return nil, errVertexFiles
 	}
-	var out struct {
-		Files []gmFile `json:"files"`
+	var files []langrails.File
+	pageToken := ""
+	for {
+		u := p.filesRoot() + "/files"
+		if pageToken != "" {
+			u += "?pageToken=" + url.QueryEscape(pageToken)
+		}
+		var out struct {
+			Files         []gmFile `json:"files"`
+			NextPageToken string   `json:"nextPageToken"`
+		}
+		if err := p.getJSON(ctx, u, &out); err != nil {
+			return nil, err
+		}
+		for _, f := range out.Files {
+			files = append(files, f.toFile())
+		}
+		if out.NextPageToken == "" {
+			return files, nil
+		}
+		pageToken = out.NextPageToken
 	}
-	if err := p.getJSON(ctx, p.filesRoot()+"/files", &out); err != nil {
-		return nil, err
-	}
-	files := make([]langrails.File, len(out.Files))
-	for i, f := range out.Files {
-		files[i] = f.toFile()
-	}
-	return files, nil
 }
 
 // DeleteFile removes a stored file. id is the resource name, e.g. "files/abc".
