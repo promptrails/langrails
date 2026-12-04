@@ -83,6 +83,47 @@ func TestSemanticCacheDoesNotCacheErrorsAndPassesStream(t *testing.T) {
 	}
 }
 
+func TestSemanticCacheDoesNotCrossConfigs(t *testing.T) {
+	var calls int
+	p := WithSemanticCache(countingProvider(&calls), parisEmbedder, WithSemanticThreshold(0.9))
+	ctx := context.Background()
+
+	// Same prompt text, but the second request asks for a different model and
+	// JSON output — it must not be answered from the first's cache entry.
+	_, _ = p.Complete(ctx, &CompletionRequest{Model: "a", Messages: []Message{{Role: RoleUser, Content: "paris"}}})
+	_, _ = p.Complete(ctx, &CompletionRequest{Model: "b", Messages: []Message{{Role: RoleUser, Content: "paris"}}})
+	if calls != 2 {
+		t.Fatalf("a different model must not hit the cache, calls = %d", calls)
+	}
+
+	_, _ = p.Complete(ctx, &CompletionRequest{Model: "a", OutputSchema: []byte(`{"type":"object"}`), Messages: []Message{{Role: RoleUser, Content: "paris"}}})
+	if calls != 3 {
+		t.Fatalf("a different output schema must not hit the cache, calls = %d", calls)
+	}
+}
+
+func TestSemanticCacheReadsContentPartsText(t *testing.T) {
+	var calls int
+	p := WithSemanticCache(countingProvider(&calls), parisEmbedder, WithSemanticThreshold(0.9))
+	ctx := context.Background()
+
+	// Both messages carry their text in ContentParts (empty Content) under the
+	// same system prompt. "paris" and "london" differ, so they must not share
+	// an answer — they would if only Content were embedded.
+	partsReq := func(text string) *CompletionRequest {
+		return &CompletionRequest{
+			Model:        "m",
+			SystemPrompt: "help",
+			Messages:     []Message{{Role: RoleUser, ContentParts: []ContentPart{TextPart(text)}}},
+		}
+	}
+	_, _ = p.Complete(ctx, partsReq("paris"))
+	_, _ = p.Complete(ctx, partsReq("london"))
+	if calls != 2 {
+		t.Fatalf("different ContentParts text must miss, calls = %d", calls)
+	}
+}
+
 func TestCosine(t *testing.T) {
 	if got := cosine([]float32{1, 0}, []float32{1, 0}); got < 0.999 {
 		t.Fatalf("identical vectors should be ~1, got %v", got)
