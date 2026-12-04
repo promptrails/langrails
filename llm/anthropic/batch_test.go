@@ -32,8 +32,8 @@ func TestCreateBatchInlinesRequestsWithoutStream(t *testing.T) {
 		if r.URL.Path != "/messages/batches" {
 			t.Errorf("path = %s", r.URL.Path)
 		}
-		json.NewDecoder(r.Body).Decode(&submitted)
-		w.Write([]byte(`{"id":"msgbatch_1","processing_status":"in_progress","request_counts":{"processing":2}}`))
+		_ = json.NewDecoder(r.Body).Decode(&submitted)
+		_, _ = w.Write([]byte(`{"id":"msgbatch_1","processing_status":"in_progress","request_counts":{"processing":2}}`))
 	}))
 	defer server.Close()
 
@@ -73,7 +73,7 @@ func TestCreateBatchRejectsBadInput(t *testing.T) {
 
 func TestGetBatchCountsAndTerminal(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Write([]byte(`{"id":"msgbatch_1","processing_status":"ended","request_counts":{"succeeded":3,"errored":1,"expired":1}}`))
+		_, _ = w.Write([]byte(`{"id":"msgbatch_1","processing_status":"ended","request_counts":{"succeeded":3,"errored":1,"expired":1}}`))
 	}))
 	defer server.Close()
 	p := New("key", WithBaseURL(server.URL))
@@ -94,9 +94,9 @@ func TestBatchResultsFollowsResultsURL(t *testing.T) {
 	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/messages/batches/msgbatch_1":
-			w.Write([]byte(`{"id":"msgbatch_1","processing_status":"ended","results_url":"` + server.URL + `/results","request_counts":{"succeeded":1,"errored":1}}`))
+			_, _ = w.Write([]byte(`{"id":"msgbatch_1","processing_status":"ended","results_url":"` + server.URL + `/results","request_counts":{"succeeded":1,"errored":1}}`))
 		case "/results":
-			w.Write([]byte(
+			_, _ = w.Write([]byte(
 				`{"custom_id":"a","result":{"type":"succeeded","message":{"role":"assistant","content":[{"type":"text","text":"hello"}],"stop_reason":"end_turn"}}}` + "\n" +
 					`{"custom_id":"b","result":{"type":"errored","error":{"type":"error","error":{"type":"invalid_request_error","message":"too long"}}}}`))
 		default:
@@ -124,7 +124,7 @@ func TestBatchResultsFollowsResultsURL(t *testing.T) {
 
 func TestBatchResultsErrorsWithoutResultsURL(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Write([]byte(`{"id":"msgbatch_1","processing_status":"in_progress","request_counts":{"processing":1}}`))
+		_, _ = w.Write([]byte(`{"id":"msgbatch_1","processing_status":"in_progress","request_counts":{"processing":1}}`))
 	}))
 	defer server.Close()
 	p := New("key", WithBaseURL(server.URL))
@@ -137,7 +137,7 @@ func TestCancelBatch(t *testing.T) {
 	var hit string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hit = r.Method + " " + r.URL.Path
-		w.Write([]byte(`{"id":"msgbatch_1","processing_status":"canceling"}`))
+		_, _ = w.Write([]byte(`{"id":"msgbatch_1","processing_status":"canceling"}`))
 	}))
 	defer server.Close()
 	p := New("key", WithBaseURL(server.URL))

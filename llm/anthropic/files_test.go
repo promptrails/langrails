@@ -16,7 +16,7 @@ func TestUploadFileSendsBetaAndMultipart(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		beta = r.Header.Get("anthropic-beta")
 		apiKey = r.Header.Get("x-api-key")
-		r.ParseMultipartForm(1 << 20)
+		_ = r.ParseMultipartForm(1 << 20)
 		f, hdr, err := r.FormFile("file")
 		if err != nil {
 			t.Fatalf("no file: %v", err)
@@ -24,7 +24,7 @@ func TestUploadFileSendsBetaAndMultipart(t *testing.T) {
 		filename = hdr.Filename
 		b, _ := io.ReadAll(f)
 		content = string(b)
-		w.Write([]byte(`{"id":"file_1","filename":"r.pdf","size_bytes":9,"mime_type":"application/pdf","created_at":"2026-01-02T03:04:05Z"}`))
+		_, _ = w.Write([]byte(`{"id":"file_1","filename":"r.pdf","size_bytes":9,"mime_type":"application/pdf","created_at":"2026-01-02T03:04:05Z"}`))
 	}))
 	defer server.Close()
 
@@ -49,9 +49,9 @@ func TestListFilesFollowsPagination(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		pages++
 		if r.URL.Query().Get("after_id") == "" {
-			w.Write([]byte(`{"data":[{"id":"file_1"}],"has_more":true,"last_id":"file_1"}`))
+			_, _ = w.Write([]byte(`{"data":[{"id":"file_1"}],"has_more":true,"last_id":"file_1"}`))
 		} else {
-			w.Write([]byte(`{"data":[{"id":"file_2"}],"has_more":false}`))
+			_, _ = w.Write([]byte(`{"data":[{"id":"file_2"}],"has_more":false}`))
 		}
 	}))
 	defer server.Close()
@@ -73,12 +73,12 @@ func TestFilesListGetDelete(t *testing.T) {
 		}
 		switch {
 		case r.URL.Path == "/files" && r.Method == http.MethodGet:
-			w.Write([]byte(`{"data":[{"id":"file_1","filename":"a"},{"id":"file_2","filename":"b"}]}`))
+			_, _ = w.Write([]byte(`{"data":[{"id":"file_1","filename":"a"},{"id":"file_2","filename":"b"}]}`))
 		case r.URL.Path == "/files/file_1" && r.Method == http.MethodGet:
-			w.Write([]byte(`{"id":"file_1","filename":"a","size_bytes":4}`))
+			_, _ = w.Write([]byte(`{"id":"file_1","filename":"a","size_bytes":4}`))
 		case r.URL.Path == "/files/file_1" && r.Method == http.MethodDelete:
 			deleted = true
-			w.Write([]byte(`{"id":"file_1","type":"file_deleted"}`))
+			_, _ = w.Write([]byte(`{"id":"file_1","type":"file_deleted"}`))
 		default:
 			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
 		}

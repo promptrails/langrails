@@ -26,7 +26,7 @@ func TestUploadFileSendsMultipart(t *testing.T) {
 		gotFilename = hdr.Filename
 		b, _ := io.ReadAll(f)
 		gotContent = string(b)
-		w.Write([]byte(`{"id":"file-1","bytes":5,"filename":"d.jsonl","purpose":"batch","created_at":1700000000}`))
+		_, _ = w.Write([]byte(`{"id":"file-1","bytes":5,"filename":"d.jsonl","purpose":"batch","created_at":1700000000}`))
 	}))
 	defer server.Close()
 
@@ -54,9 +54,9 @@ func TestListFilesFollowsPagination(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		pages++
 		if r.URL.Query().Get("after") == "" {
-			w.Write([]byte(`{"data":[{"id":"file-1"}],"has_more":true,"last_id":"file-1"}`))
+			_, _ = w.Write([]byte(`{"data":[{"id":"file-1"}],"has_more":true,"last_id":"file-1"}`))
 		} else {
-			w.Write([]byte(`{"data":[{"id":"file-2"}],"has_more":false}`))
+			_, _ = w.Write([]byte(`{"data":[{"id":"file-2"}],"has_more":false}`))
 		}
 	}))
 	defer server.Close()
@@ -75,14 +75,14 @@ func TestFileLifecycle(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/files":
-			w.Write([]byte(`{"data":[{"id":"file-1","filename":"a"},{"id":"file-2","filename":"b"}]}`))
+			_, _ = w.Write([]byte(`{"data":[{"id":"file-1","filename":"a"},{"id":"file-2","filename":"b"}]}`))
 		case r.Method == http.MethodGet && r.URL.Path == "/files/file-1":
-			w.Write([]byte(`{"id":"file-1","filename":"a","bytes":3}`))
+			_, _ = w.Write([]byte(`{"id":"file-1","filename":"a","bytes":3}`))
 		case r.Method == http.MethodGet && r.URL.Path == "/files/file-1/content":
-			w.Write([]byte("raw-bytes"))
+			_, _ = w.Write([]byte("raw-bytes"))
 		case r.Method == http.MethodDelete && r.URL.Path == "/files/file-1":
 			deleted = "file-1"
-			w.Write([]byte(`{"id":"file-1","deleted":true}`))
+			_, _ = w.Write([]byte(`{"id":"file-1","deleted":true}`))
 		default:
 			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
 		}

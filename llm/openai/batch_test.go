@@ -28,17 +28,17 @@ func TestCreateBatchUploadsJSONLAndSubmits(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/files":
-			r.ParseMultipartForm(1 << 20)
+			_ = r.ParseMultipartForm(1 << 20)
 			if r.FormValue("purpose") != "batch" {
 				t.Errorf("purpose = %q", r.FormValue("purpose"))
 			}
 			f, _, _ := r.FormFile("file")
 			b, _ := io.ReadAll(f)
 			uploadedJSONL = string(b)
-			w.Write([]byte(`{"id":"file-in","purpose":"batch"}`))
+			_, _ = w.Write([]byte(`{"id":"file-in","purpose":"batch"}`))
 		case "/batches":
-			json.NewDecoder(r.Body).Decode(&submitted)
-			w.Write([]byte(`{"id":"batch-1","status":"validating","request_counts":{"total":2}}`))
+			_ = json.NewDecoder(r.Body).Decode(&submitted)
+			_, _ = w.Write([]byte(`{"id":"batch-1","status":"validating","request_counts":{"total":2}}`))
 		default:
 			t.Errorf("unexpected path %s", r.URL.Path)
 		}
@@ -95,11 +95,11 @@ func TestBatchResultsParsesOutputAndErrors(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/batches/batch-1":
-			w.Write([]byte(`{"id":"batch-1","status":"completed","output_file_id":"file-out","error_file_id":"file-err","request_counts":{"total":2,"completed":1,"failed":1}}`))
+			_, _ = w.Write([]byte(`{"id":"batch-1","status":"completed","output_file_id":"file-out","error_file_id":"file-err","request_counts":{"total":2,"completed":1,"failed":1}}`))
 		case "/files/file-out/content":
-			w.Write([]byte(output))
+			_, _ = w.Write([]byte(output))
 		case "/files/file-err/content":
-			w.Write([]byte(errLines))
+			_, _ = w.Write([]byte(errLines))
 		default:
 			t.Errorf("unexpected path %s", r.URL.Path)
 		}
@@ -128,7 +128,7 @@ func TestBatchResultsParsesOutputAndErrors(t *testing.T) {
 
 func TestGetBatchMapsStatus(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Write([]byte(`{"id":"batch-1","status":"in_progress","request_counts":{"total":5,"completed":3}}`))
+		_, _ = w.Write([]byte(`{"id":"batch-1","status":"in_progress","request_counts":{"total":5,"completed":3}}`))
 	}))
 	defer server.Close()
 	p := New("sk-key", WithBaseURL(server.URL))
@@ -145,7 +145,7 @@ func TestCancelBatch(t *testing.T) {
 	var hit string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hit = r.Method + " " + r.URL.Path
-		w.Write([]byte(`{"id":"batch-1","status":"cancelling"}`))
+		_, _ = w.Write([]byte(`{"id":"batch-1","status":"cancelling"}`))
 	}))
 	defer server.Close()
 	p := New("sk-key", WithBaseURL(server.URL))

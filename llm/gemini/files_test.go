@@ -15,18 +15,18 @@ func TestUploadFileResumable(t *testing.T) {
 	var startCmd, finalizeCmd, headerLen, headerType, uploadedBody string
 	var server *httptest.Server
 	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case r.URL.Path == "/upload/files":
+		switch r.URL.Path {
+		case "/upload/files":
 			startCmd = r.Header.Get("X-Goog-Upload-Command")
 			headerLen = r.Header.Get("X-Goog-Upload-Header-Content-Length")
 			headerType = r.Header.Get("X-Goog-Upload-Header-Content-Type")
 			w.Header().Set("X-Goog-Upload-URL", server.URL+"/upload-session")
 			w.WriteHeader(http.StatusOK)
-		case r.URL.Path == "/upload-session":
+		case "/upload-session":
 			finalizeCmd = r.Header.Get("X-Goog-Upload-Command")
 			b, _ := io.ReadAll(r.Body)
 			uploadedBody = string(b)
-			w.Write([]byte(`{"file":{"name":"files/abc","displayName":"d.txt","mimeType":"text/plain","sizeBytes":"5","uri":"https://x/files/abc","state":"ACTIVE","createTime":"2026-01-02T03:04:05Z"}}`))
+			_, _ = w.Write([]byte(`{"file":{"name":"files/abc","displayName":"d.txt","mimeType":"text/plain","sizeBytes":"5","uri":"https://x/files/abc","state":"ACTIVE","createTime":"2026-01-02T03:04:05Z"}}`))
 		default:
 			t.Errorf("unexpected path %s", r.URL.Path)
 		}
@@ -60,9 +60,9 @@ func TestFilesGetListDeleteSendKey(t *testing.T) {
 		}
 		switch {
 		case r.URL.Path == "/files" && r.Method == http.MethodGet:
-			w.Write([]byte(`{"files":[{"name":"files/a"},{"name":"files/b"}]}`))
+			_, _ = w.Write([]byte(`{"files":[{"name":"files/a"},{"name":"files/b"}]}`))
 		case r.URL.Path == "/files/a" && r.Method == http.MethodGet:
-			w.Write([]byte(`{"name":"files/a","sizeBytes":"7"}`))
+			_, _ = w.Write([]byte(`{"name":"files/a","sizeBytes":"7"}`))
 		case r.URL.Path == "/files/a" && r.Method == http.MethodDelete:
 			deleted = true
 			w.WriteHeader(http.StatusOK)
@@ -92,9 +92,9 @@ func TestListFilesFollowsPagination(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		pages++
 		if r.URL.Query().Get("pageToken") == "" {
-			w.Write([]byte(`{"files":[{"name":"files/a"}],"nextPageToken":"p2"}`))
+			_, _ = w.Write([]byte(`{"files":[{"name":"files/a"}],"nextPageToken":"p2"}`))
 		} else {
-			w.Write([]byte(`{"files":[{"name":"files/b"}]}`))
+			_, _ = w.Write([]byte(`{"files":[{"name":"files/b"}]}`))
 		}
 	}))
 	defer server.Close()
